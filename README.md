@@ -152,29 +152,62 @@ running an installer from a path that may no longer hold one.
 
 ## Install
 
-You build it. One command:
-
-```bash
-git clone https://github.com/selinihtyr/still-running
-cd still-running && ./scripts/install.sh
-```
-
-That builds the app, puts it in `/Applications`, and starts it. Look for the
-ring in your menu bar — there is no Dock icon and no window.
+You build it. Either way below does, on your own machine.
 
 There is no notarised download, because notarising needs a paid Apple developer
 account and this is a free thing I wrote for myself. Building it yourself is
 better anyway: Gatekeeper never gets an opinion, and you can read every line
 that ends up running on your machine.
 
-Requires macOS 14 or newer, and Xcode 16 or newer to build it.
+### With Homebrew
+
+```bash
+brew tap selinihtyr/still-running https://github.com/selinihtyr/still-running
+brew install still-running
+still-running
+```
+
+The URL is in there because Homebrew's short form goes looking for a repository
+called `homebrew-still-running`, and this formula lives in the app's own
+repository instead. You type it once.
+
+The third line is not ceremony. macOS only lets an app register as a login item
+from `/Applications` or `~/Applications`, and a Homebrew formula is sandboxed
+out of both — writing there from `post_install` fails with `EPERM`, by design.
+So Homebrew installs the command, and the command puts the app where macOS
+needs it. Run it again whenever you like; it only replaces the bundle when
+Homebrew has a newer one, and it quits the running copy before it does.
+
+| | |
+| --- | --- |
+| `still-running` | Put the app in place and open it |
+| `still-running --where` | Print where the app is |
+| `still-running --uninstall` | Remove the app bundle |
+| `brew upgrade still-running` | Build the new version, then run `still-running` |
+
+### From the repository
+
+```bash
+git clone https://github.com/selinihtyr/still-running
+cd still-running && ./scripts/install.sh
+```
+
+That builds the app, puts it in `/Applications`, and starts it.
+
+### Either way
+
+Look for the ring in your menu bar — there is no Dock icon and no window.
+
+Requires macOS 14 or newer and a Swift 6 toolchain. The Command Line Tools are
+enough to build it; Xcode is only needed to run the tests.
 
 It is developed and used daily on macOS 26. It builds and its tests pass for
 macOS 14, but nobody has run it there yet — if something looks wrong on an
 older version, [open an issue](../../issues), that is genuinely useful.
 
-To update, `git pull && ./scripts/install.sh`. To uninstall, quit it from the
-panel and delete `/Applications/Still Running.app`.
+To update, `brew upgrade still-running`, or `git pull && ./scripts/install.sh`.
+To uninstall, quit it from the panel and delete `/Applications/Still Running.app`
+— or `still-running --uninstall`, which does the same thing.
 
 ## Working on it
 
@@ -182,6 +215,10 @@ panel and delete `/Applications/Still Running.app`.
 swift test           # 207 tests, no network, nothing touched
 ./scripts/bundle.sh  # produces build/Still Running.app without installing it
 ```
+
+`swift test` needs Xcode rather than only the Command Line Tools: the tests are
+written against swift-testing, which ships with Xcode, and without it the build
+stops at `no such module 'Testing'`. Building the app itself does not need it.
 
 There is a second suite that drives the real machine — it starts a container
 and boots a simulator, stops each through the same code the panel uses, and
