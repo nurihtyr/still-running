@@ -1,0 +1,141 @@
+class StillRunning < Formula
+  desc "Menu bar app that finds the containers, simulators and processes you forgot"
+  homepage "https://github.com/selinihtyr/still-running"
+  url "https://github.com/selinihtyr/still-running/archive/refs/tags/v0.6.0.tar.gz"
+  sha256 "330d8a3e5daa39d35f9a3746d1887dab44a7d11364a9b586ed433f2e28623753"
+  license "MIT"
+  head "https://github.com/selinihtyr/still-running.git", branch: "main"
+
+  depends_on macos: :sonoma
+
+  # Built from source on the machine it runs on, so Gatekeeper never has an
+  # opinion about it and there is no notarised download to pay for.
+  def install
+    system "swift", "build", "-c", "release", "--disable-sandbox"
+    bin_path = Utils.safe_popen_read(
+      "swift", "build", "-c", "release", "--disable-sandbox", "--show-bin-path"
+    ).strip
+
+    app = buildpath/"Still Running.app"
+    (app/"Contents/MacOS").mkpath
+    (app/"Contents/Resources").mkpath
+    cp "#{bin_path}/StillRunning", app/"Contents/MacOS/StillRunning"
+    cp "Sources/StillRunning/Info.plist", app/"Contents/Info.plist"
+
+    # Deliberately no SRSourceRoot: the checkout this was built from is a
+    # Homebrew temp directory that will not exist tomorrow. Without the key the
+    # app's own Update button falls back to the releases page, which is the
+    # honest answer here — the real update path is `brew upgrade`.
+
+    system "/usr/bin/codesign", "--force", "--sign", "-", "--timestamp=none", app
+    prefix.install app
+
+    # macOS only lets an app register as a login item from /Applications or
+    # ~/Applications, and a Homebrew formula is sandboxed out of both — writing
+    # there from `post_install` fails with EPERM, by design. So the formula
+    # installs a command, and the command does the placing. It runs as you,
+    # outside the sandbox, which is the only thing here allowed to.
+    (bin/"still-running").write launcher
+  end
+
+  def launcher
+    <<~SH
+      #!/bin/bash
+      # Puts "Still Running.app" where macOS will let it start at login, then
+      # opens it. Safe to run again: it only replaces the bundle when Homebrew
+      # has a newer one.
+      set -euo pipefail
+
+      SOURCE="#{opt_prefix}/Still Running.app"
+      NAME="Still Running.app"
+
+      if [ -d "/Applications/${NAME}" ]; then
+          DEST="/Applications"
+      else
+          DEST="${HOME}/Applications"
+      fi
+
+      # Braces on every expansion below are not decoration. Bash 3.2, which is
+      # what /bin/bash still is on macOS, will swallow the bytes of a following
+      # multibyte character into the variable name, and under `set -u` that is
+      # an unbound-variable abort rather than a typo you can see.
+      case "${1:-}" in
+        --where) echo "${DEST}/${NAME}"; exit 0 ;;
+        --uninstall)
+          osascript -e 'quit app id "social.selin.stillrunning"' 2>/dev/null || true
+          sleep 1
+          rm -rf "${DEST}/${NAME}"
+          echo "Removed ${DEST}/${NAME}. Run 'brew uninstall still-running' to remove the rest."
+          exit 0 ;;
+      esac
+
+      mkdir -p "${DEST}"
+
+      if [ ! -d "${DEST}/${NAME}" ] || \\
+         [ "${SOURCE}/Contents/MacOS/StillRunning" -nt "${DEST}/${NAME}/Contents/MacOS/StillRunning" ]; then
+
+          # Replacing the bundle of a running copy pulls its executable out
+          # from under it: macOS pages the binary in lazily, so the next page
+          # it needs is gone and the process takes a bus error. Quit it first.
+          if pgrep -x StillRunning >/dev/null 2>&1; then
+              echo "Quitting the running copy first, so replacing it cannot kill it mid-page."
+              osascript -e 'quit app id "social.selin.stillrunning"' >/dev/null 2>&1 || \\
+                  pkill -x StillRunning || true
+              for _ in 1 2 3 4 5 6 7 8 9 10; do
+                  pgrep -x StillRunning >/dev/null 2>&1 || break
+                  sleep 0.3
+              done
+          fi
+
+          echo "Installing to ${DEST}"
+          rm -rf "${DEST}/${NAME}"
+          cp -R "${SOURCE}" "${DEST}/${NAME}"
+      fi
+
+      open "${DEST}/${NAME}"
+      echo "Look for the ring in your menu bar. No Dock icon, no window — that ring is the whole app."
+    SH
+  end
+
+  def caveats
+    <<~EOS
+      One more step, and it is a command rather than a drag:
+
+        still-running
+
+      That puts the app in ~/Applications (or updates the copy already in
+      /Applications) and opens it. macOS only lets an app register as a login
+      item from one of those two folders, and Homebrew is not allowed to write
+      to either — so the command does it as you.
+
+      It has no Dock icon and no window. Look for the ring in your menu bar.
+
+        still-running --where       print where the app is
+        brew upgrade still-running  build the new version, then run still-running
+        still-running --uninstall   remove the app bundle
+    EOS
+  end
+
+  test do
+    assert_predicate prefix/"Still Running.app/Contents/MacOS/StillRunning", :executable?
+
+    plist = prefix/"Still Running.app/Contents/Info.plist"
+    assert_path_exists plist
+
+    bundle_id = Utils.safe_popen_read(
+      "/usr/libexec/PlistBuddy", "-c", "Print :CFBundleIdentifier", plist
+    ).strip
+    assert_equal "social.selin.stillrunning", bundle_id
+
+    # A menu bar app with a Dock icon would be a different app than the one
+    # described, so this is worth holding to.
+    agent = Utils.safe_popen_read(
+      "/usr/libexec/PlistBuddy", "-c", "Print :LSUIElement", plist
+    ).strip
+    assert_equal "true", agent
+
+    # The launcher has to be able to say where it would put things without
+    # putting anything anywhere.
+    assert_match "Still Running.app", shell_output("#{bin}/still-running --where")
+  end
+end
