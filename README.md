@@ -163,6 +163,7 @@ that ends up running on your machine.
 
 ```bash
 brew tap selinihtyr/still-running https://github.com/selinihtyr/still-running
+brew trust --tap selinihtyr/still-running
 brew install still-running
 still-running
 ```
@@ -170,6 +171,11 @@ still-running
 The URL is in there because Homebrew's short form goes looking for a repository
 called `homebrew-still-running`, and this formula lives in the app's own
 repository instead. You type it once.
+
+`brew trust` is there because Homebrew will not load a formula from a tap that
+is not its own until you say so, and it is right not to: a formula is code, and
+installing this one runs a compiler over this repository on your machine. If you
+would rather read it first, it is [one file](Formula/still-running.rb).
 
 The third line is not ceremony. macOS only lets an app register as a login item
 from `/Applications` or `~/Applications`, and a Homebrew formula is sandboxed
