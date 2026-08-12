@@ -37,15 +37,25 @@ jobs:
 
           ---
 
-          Install or update:
+          Install or update, with Homebrew:
+
+          ```bash
+          brew tap selinihtyr/still-running https://github.com/selinihtyr/still-running
+          brew trust --tap selinihtyr/still-running
+          brew install still-running
+          still-running
+          ```
+
+          Or from the repository:
 
           ```bash
           git clone https://github.com/selinihtyr/still-running
           cd still-running && ./scripts/install.sh
           ```
 
-          Requires macOS 26 and Xcode 26. There is no download to notarise, so
-          you build it yourself and Gatekeeper stays out of it.
+          Requires macOS 14 or newer and a Swift 6 toolchain — the Command Line
+          Tools are enough to build it. There is no download to notarise, so you
+          build it yourself and Gatekeeper stays out of it.
           EOF
 
       - name: Publish

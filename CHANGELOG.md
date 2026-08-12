@@ -2,6 +2,50 @@
 
 What changed, in the words of someone using it rather than someone writing it.
 
+## [0.6.1] — 2026-08-12
+
+### It has an icon now
+
+There was not one before — no icon file, nothing in the bundle, nothing in
+the repository. An app with no Dock icon looks like the one case where that
+would not matter, and it is the opposite: the blank sheet of paper was what
+showed up in Login Items, in Force Quit, in Spotlight, and on this app's own
+notification when a new version came out. Every place it was ever seen was a
+place it was blank.
+
+The mark is the one the menu bar already uses for the state you open the app
+in: a ring, mostly quiet, one arc still going. Amber means here what it means
+everywhere else in the app — this one is still burning.
+
+It is drawn by `scripts/makeicon.swift` rather than exported from somewhere,
+so it is a file you can read and change.
+
+### Homebrew
+
+```bash
+brew tap selinihtyr/still-running https://github.com/selinihtyr/still-running
+brew trust --tap selinihtyr/still-running
+brew install still-running
+still-running
+```
+
+It builds from source on your machine, the same as the install script does, so
+there is still nothing for Gatekeeper to have an opinion about.
+
+That last command is not ceremony. macOS only lets an app register as a login
+item from `/Applications` or `~/Applications`, and Homebrew is sandboxed out of
+both — so Homebrew installs the command, and the command puts the app where
+macOS needs it. Run it again whenever; it only replaces the bundle when there
+is a newer one, and it quits the running copy before it does.
+
+### Building it needs less than the README claimed
+
+It said Xcode was required. It is not: the Command Line Tools carry a Swift 6
+toolchain, and the app compiles against a macOS 14 deployment target with no
+availability guards anywhere. Xcode is only needed to run the tests, because
+swift-testing ships with it — which is where `no such module 'Testing'` comes
+from, if you have hit it.
+
 ## [0.6.0] — 2026-07-30
 
 ### Settings really does stay on the desktop you are on
