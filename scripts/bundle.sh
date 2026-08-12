@@ -27,6 +27,11 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN_PATH/StillRunning" "$APP/Contents/MacOS/StillRunning"
 cp "$ROOT/Sources/StillRunning/Info.plist" "$APP/Contents/Info.plist"
 
+# Info.plist names this as CFBundleIconFile. Without it macOS draws the blank
+# placeholder, which is what shows up in Login Items and on the app's own
+# notifications — the two places a menu bar app is ever seen at all.
+cp "$ROOT/Sources/StillRunning/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
+
 # Record the checkout this was built from, so "Update" knows where to run the
 # pull and the installer. An installed app has no other way of knowing, and
 # without it the update button just opens the releases page.
