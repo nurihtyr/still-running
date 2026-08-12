@@ -1,8 +1,8 @@
 class StillRunning < Formula
   desc "Menu bar app that finds the containers, simulators and processes you forgot"
   homepage "https://github.com/selinihtyr/still-running"
-  url "https://github.com/selinihtyr/still-running/archive/refs/tags/v0.6.0.tar.gz"
-  sha256 "330d8a3e5daa39d35f9a3746d1887dab44a7d11364a9b586ed433f2e28623753"
+  url "https://github.com/selinihtyr/still-running/archive/refs/tags/v0.6.1.tar.gz"
+  sha256 "ef3861727c02ad98453f69dea006e226a3ff2cbed1e1c6223aeae50d8260d601"
   license "MIT"
   head "https://github.com/selinihtyr/still-running.git", branch: "main"
 
@@ -22,11 +22,10 @@ class StillRunning < Formula
     cp "#{bin_path}/StillRunning", app/"Contents/MacOS/StillRunning"
     cp "Sources/StillRunning/Info.plist", app/"Contents/Info.plist"
 
-    # Conditional because the formula also has to build the releases that came
-    # before the icon existed: `url` points at a tagged tarball, and a file
-    # added to main is not in one that was cut last week.
-    icon = "Sources/StillRunning/AppIcon.icns"
-    cp icon, app/"Contents/Resources/AppIcon.icns" if File.exist?(icon)
+    # Not conditional on purpose. Info.plist names this icon, and a missing
+    # file should stop the build rather than quietly produce the blank app that
+    # every release before 0.6.1 shipped.
+    cp "Sources/StillRunning/AppIcon.icns", app/"Contents/Resources/AppIcon.icns"
 
     # Deliberately no SRSourceRoot: the checkout this was built from is a
     # Homebrew temp directory that will not exist tomorrow. Without the key the
