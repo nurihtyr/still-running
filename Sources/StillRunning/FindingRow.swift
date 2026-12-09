@@ -188,18 +188,19 @@ struct FindingRow: View {
                 Button("Force quit now") { Task { await store.forceStop(finding) } }
             }
         } label: {
-            Image(systemName: "ellipsis")
+            // The words are not shown, only read. A bare symbol is named after
+            // its shape, and read through accessibility this one said "More".
+            Label("More for \(finding.title)", systemImage: "ellipsis")
                 .font(.system(size: 11, weight: .semibold))
+                .labelStyle(.iconOnly)
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .frame(width: 16)
         .opacity(hovering ? 1 : 0.4)
-            .disabled(store.isStopping(finding))
-            .help("More for \(finding.title)")
-            // A symbol alone is named after its shape; this one says for what.
-            .accessibilityLabel("More for \(finding.title)")
-        }
+        .disabled(store.isStopping(finding))
+        .help("More for \(finding.title)")
+    }
 
     private var stopVerb: String {
         switch finding.kind {
