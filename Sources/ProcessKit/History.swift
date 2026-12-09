@@ -96,8 +96,12 @@ public struct History: Sendable, Equatable {
         return duration > 0 ? duration : nil
     }
 
+    /// Nil unless both samples are of the same process. A pid is reused once
+    /// the table wraps — and a machine running builds wraps it regularly — so
+    /// a process born into a dead one's number must not inherit its history.
     private func interval(from earlier: Snapshot, to later: Snapshot, pid: Int32) -> Double? {
         guard let before = earlier.process(pid: pid), let after = later.process(pid: pid),
+              before.startedAt == after.startedAt,
               after.cpuTimeNanos >= before.cpuTimeNanos else { return nil }
         let seconds = elapsed(from: earlier, to: later)
         guard seconds > 0 else { return nil }

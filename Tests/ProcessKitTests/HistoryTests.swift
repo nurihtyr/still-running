@@ -154,3 +154,27 @@ private func snapshot(at seconds: TimeInterval, awake: TimeInterval = 0,
     #expect(history.cpuPercent(pid: 7) == nil)
     #expect(history.cpuPercent(pid: 8) == nil)
 }
+
+@Test func aProcessBornIntoADeadOnesPIDInheritsNothing() {
+    // Pids wrap, and a machine running builds wraps them regularly. The
+    // process that gets a dead one's number has CPU time of its own, and
+    // counting the dead one's behind it is a rate nobody is running at.
+    func sample(at seconds: TimeInterval, started: TimeInterval, cpuNanos: UInt64) -> Snapshot {
+        Snapshot(
+            takenAt: Date(timeIntervalSince1970: seconds),
+            processes: [ProcessSample(
+                pid: 7, ppid: 1, uid: 501, executablePath: "/bin/x", arguments: ["x"],
+                startedAt: Date(timeIntervalSince1970: started), hasControllingTTY: false,
+                cpuTimeNanos: cpuNanos, residentBytes: 0)],
+            containers: [], simulators: [], currentUID: 501, ownPID: 1)
+    }
+    var history = History()
+    history.record(sample(at: 0, started: 0, cpuNanos: 500_000_000_000))
+    // A different process altogether, already busier than the first one was.
+    history.record(sample(at: 60, started: 50, cpuNanos: 900_000_000_000))
+
+    #expect(history.cpuPercent(pid: 7) == nil)
+    #expect(history.sustainedCPU(pid: 7, over: 60) == nil)
+    #expect(history.peakCPU(pid: 7, over: 60) == nil)
+    #expect(history.idleDuration(pid: 7, below: 2) == nil)
+}

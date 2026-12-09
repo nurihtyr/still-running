@@ -85,14 +85,33 @@ public final class LiveProcessSource: Sendable {
             Double(kp.kp_proc.p_starttime.tv_usec) / 1_000_000)
     }
 
+    /// The whole table, read however many times it takes.
+    ///
+    /// A table the kernel sizes for you is read in two steps — how much, then
+    /// what — with a window between them in which a process can be born. If
+    /// one is, the kernel keeps the whole answer: ENOMEM, and not a byte of
+    /// the table (measured here). An empty table then went into the history as
+    /// one: every rate asked across that gap came back nil, and a
+    /// sustained-load finding dropped out for as long as the gap stayed inside
+    /// its window. On a machine that is building something, that window is not
+    /// too small for it to happen.
     private func kinfoProcs() -> [kinfo_proc] {
         var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_ALL, 0]
+        let stride = MemoryLayout<kinfo_proc>.stride
         var size = 0
         guard sysctl(&mib, 4, nil, &size, nil, 0) == 0, size > 0 else { return [] }
-        let stride = MemoryLayout<kinfo_proc>.stride
-        var procs = [kinfo_proc](repeating: kinfo_proc(), count: size / stride)
-        guard sysctl(&mib, 4, &procs, &size, nil, 0) == 0 else { return [] }
-        return Array(procs.prefix(size / stride))
+
+        for _ in 0..<3 {
+            // Room for what has been born since the kernel was asked.
+            var procs = [kinfo_proc](repeating: kinfo_proc(), count: size / stride + 64)
+            var capacity = stride * procs.count
+            if sysctl(&mib, 4, &procs, &capacity, nil, 0) == 0 {
+                return Array(procs.prefix(capacity / stride))
+            }
+            guard errno == ENOMEM else { return [] }
+            size *= 2
+        }
+        return []
     }
 
     private func sample(from kp: kinfo_proc, startedAt started: Date,
@@ -120,8 +139,10 @@ public final class LiveProcessSource: Sendable {
 
     private func executablePath(_ pid: Int32) -> String {
         var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN) * 4)
-        guard proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 else { return "" }
-        return String(cString: buffer)
+        let written = proc_pidpath(pid, &buffer, UInt32(buffer.count))
+        guard written > 0 else { return "" }
+        // How long it is has just been said, so nothing is left to a terminator.
+        return String(decoding: buffer.prefix(Int(written)).map { UInt8(bitPattern: $0) }, as: UTF8.self)
     }
 
     /// Reads argv via KERN_PROCARGS2 into a caller-owned buffer, so one
