@@ -177,6 +177,11 @@ struct SettingsView: View {
             ) {
                 Picker("", selection: ageBinding) {
                     ForEach(ageChoices, id: \.value) { Text($0.label).tag($0.value) }
+                    // A value no choice offers — written by hand, or left by a
+                    // version with other choices — would leave the menu blank.
+                    if !ageChoices.contains(where: { $0.value == store.settings.minimumAge }) {
+                        Text("Custom").tag(store.settings.minimumAge)
+                    }
                 }
                 .labelsHidden()
                 .frame(width: Self.controlWidth)
@@ -206,6 +211,9 @@ struct SettingsView: View {
             ) {
                 Picker("", selection: notifyBinding) {
                     ForEach(notifyChoices, id: \.label) { Text($0.label).tag($0.value) }
+                    if !notifyChoices.contains(where: { $0.value == store.settings.notifyAfter }) {
+                        Text("Custom").tag(store.settings.notifyAfter)
+                    }
                 }
                 .labelsHidden()
                 .frame(width: Self.controlWidth)

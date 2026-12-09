@@ -24,7 +24,9 @@ struct PanelView: View {
                 emptyState
             } else {
                 content
-                stopAll
+                // One row carries its own button. "Stop all 1" underneath it
+                // was a second, larger way to do the same thing.
+                if store.findings.count > 1 { stopAll }
             }
 
             undoStrip
