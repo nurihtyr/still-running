@@ -10,7 +10,7 @@ DESTINATION="${INSTALL_DIR:-/Applications}"
 APP="Still Running.app"
 
 command -v swift >/dev/null || {
-    echo "Swift is missing. Install Xcode 26 from the App Store, then run this again." >&2
+    echo "Swift is missing. Install Xcode from the App Store, then run this again." >&2
     exit 1
 }
 

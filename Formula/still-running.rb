@@ -11,9 +11,26 @@ class StillRunning < Formula
   # Built from source on the machine it runs on, so Gatekeeper never has an
   # opinion about it and there is no notarised download to pay for.
   def install
-    system "swift", "build", "-c", "release", "--disable-sandbox"
+    # Since the macOS 27 SDK the Command Line Tools cannot compile SwiftUI —
+    # @State became a macro whose implementation ships with Xcode alone — and
+    # Homebrew builds with whichever directory `xcode-select` names. So the
+    # build is pointed at one that works for its length alone; the selection,
+    # and the machine, are left as they are. Without this the build stops at
+    # "plugin for module 'SwiftUIMacros' not found" on every Mac that has
+    # Xcode installed and the Command Line Tools selected.
+    #
+    # And the compiler is asked not to sandbox its own subprocesses. It runs
+    # macro plugins under a sandbox of its own, and macOS allows a process
+    # one sandbox rather than two: inside Homebrew's the plugin server cannot
+    # start, and every @State reads "could not be found". The build is still
+    # in Homebrew's sandbox, and the only plugins it loads are Apple's own.
+    sandbox_flags = ["-disable-sandbox"]
+    ENV["SR_SWIFTC_FLAGS"] = sandbox_flags.join(" ")
+    ENV["DEVELOPER_DIR"] = Utils.safe_popen_read("/bin/bash", "scripts/toolchain.sh").strip
+    compiler_flags = sandbox_flags.flat_map { |flag| ["-Xswiftc", flag] }
+    system "swift", "build", "-c", "release", "--disable-sandbox", *compiler_flags
     bin_path = Utils.safe_popen_read(
-      "swift", "build", "-c", "release", "--disable-sandbox", "--show-bin-path"
+      "swift", "build", "-c", "release", "--disable-sandbox", *compiler_flags, "--show-bin-path"
     ).strip
 
     app = buildpath/"Still Running.app"

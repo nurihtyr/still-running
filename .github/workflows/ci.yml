@@ -15,3 +15,23 @@ jobs:
         run: swift build
       - name: Test
         run: swift test
+
+  # The Command Line Tools could build this until the macOS 27 SDK made @State
+  # a macro whose implementation ships with Xcode alone. CI only ever built with
+  # Xcode selected, so 0.6.1 went out saying they could — and `brew install`
+  # stopped on every Mac that had Xcode and had not selected it. This is the
+  # build as that Mac runs it.
+  command-line-tools:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: This image has the Command Line Tools
+        run: |
+          test -d /Library/Developer/CommandLineTools || {
+            echo "No /Library/Developer/CommandLineTools on this image, so this job cannot build the way a Mac with the Command Line Tools selected does." >&2
+            exit 1
+          }
+      - name: Bundle with the Command Line Tools selected
+        env:
+          DEVELOPER_DIR: /Library/Developer/CommandLineTools
+        run: ./scripts/bundle.sh release

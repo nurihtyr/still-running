@@ -6,6 +6,20 @@ CONFIG="${1:-release}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 APP="$ROOT/build/Still Running.app"
 
+# Since the macOS 27 SDK the Command Line Tools cannot compile SwiftUI, and
+# this script is run with whichever directory xcode-select names. So the build
+# is pointed at one that can — Xcode, usually — for its length alone.
+. "$ROOT/scripts/toolchain.sh"
+SELECTED="${DEVELOPER_DIR:-$(/usr/bin/xcode-select -p 2>/dev/null || true)}"
+if ! sr_developer_dir; then
+    sr_explain_no_toolchain
+    exit 1
+fi
+export DEVELOPER_DIR="$SR_DEVELOPER_DIR"
+if [ "$DEVELOPER_DIR" != "$SELECTED" ]; then
+    echo "Building with $DEVELOPER_DIR${SELECTED:+, because $SELECTED cannot compile SwiftUI}."
+fi
+
 swift build -c "$CONFIG" --package-path "$ROOT"
 BIN_PATH="$(swift build -c "$CONFIG" --package-path "$ROOT" --show-bin-path)"
 
