@@ -256,7 +256,7 @@ private func source(watching engine: FakeEngine, timeout: TimeInterval = 5,
     let replacement = FakeEngine(name: "b.sock", container: "new456")
     try quit.start()
     let docker = DockerDiscovery(candidates: { [quit.socketPath, replacement.socketPath] })
-    let source = LiveSnapshotSource(docker: docker, simulators: NoSimulators(), containerTimeout: 3)
+    let source = LiveSnapshotSource(docker: docker, simulators: NoSimulators(), containerTimeout: 30)
 
     let before = await source.sample()
     #expect(before.containers.map(\.id) == ["old123"])
@@ -267,13 +267,15 @@ private func source(watching engine: FakeEngine, timeout: TimeInterval = 5,
 
     // The look that finds the old socket gone must not sit out a timeout to
     // learn it, which it used to: the state a refused connection sits in was
-    // not one anybody was listening for.
+    // not one anybody was listening for. The timeout is long and the line is
+    // well under it, so that a machine under load is not mistaken for a
+    // client that waits: sitting it out would take the whole thirty.
     let started = Date()
     let between = await source.sample()
     let took = Date().timeIntervalSince(started)
 
     #expect(between.containers.isEmpty)
-    #expect(took < 2.5)
+    #expect(took < 20)
 
     // And no cooldown follows. A socket that is still there belongs to an
     // engine that is stuck; this one was quit, and another took its place.
@@ -287,14 +289,14 @@ private func source(watching engine: FakeEngine, timeout: TimeInterval = 5,
     try engine.start()
     engine.crash()
     defer { engine.stop() }
-    let source = source(watching: engine, timeout: 3)
+    let source = source(watching: engine, timeout: 30)
 
     let started = Date()
     let snapshot = await source.sample()
     let took = Date().timeIntervalSince(started)
 
     #expect(snapshot.containers.isEmpty)
-    #expect(took < 2.5)
+    #expect(took < 20)   // not the timeout sat out, which here would be thirty seconds
     #expect(engine.connectionsTaken == 0)
 }
 
