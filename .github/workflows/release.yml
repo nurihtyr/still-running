@@ -53,9 +53,11 @@ jobs:
           cd still-running && ./scripts/install.sh
           ```
 
-          Requires macOS 14 or newer and a Swift 6 toolchain — the Command Line
-          Tools are enough to build it. There is no download to notarise, so you
-          build it yourself and Gatekeeper stays out of it.
+          Requires macOS 14 or newer and Xcode. On macOS 27 the Command Line
+          Tools alone cannot compile SwiftUI, so Xcode is what this needs. It
+          does not have to be the selected developer directory, and the build
+          leaves `xcode-select` as it was. There is no download to notarise,
+          so you build it yourself and Gatekeeper stays out of it.
           EOF
 
       - name: Publish
