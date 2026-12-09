@@ -2,6 +2,62 @@
 
 What changed, in the words of someone using it rather than someone writing it.
 
+## [0.7.1] — 2026-12-09
+
+The same app, in the look of the Mac it runs on. On macOS 26 and newer that
+look is Liquid Glass, and until now there was none of it here.
+
+### It takes the system's design
+
+macOS gives an app its current design only when the app says it was built with
+a current SDK. 0.7.0 said it was built with the macOS 14 SDK: SwiftPM writes
+the lowest macOS an app runs on where that record goes, whatever built it. So
+on a Mac running macOS 27.2 the switches, the menus, the buttons and the bar
+above Settings were all in the look of macOS 14.
+
+The build now writes the SDK it was really built with. The two scripts that
+put the app in a bundle — `scripts/bundle.sh` and the Homebrew formula —
+refuse one that says anything older, because the other way this shows is by
+nobody noticing.
+
+### Glass where the app draws for itself
+
+The system draws the switches, the menus and the buttons. The panel's cards
+and the three buttons at its foot are the app's own, and on macOS 26 and newer
+they are glass now: each group of rows is one piece of it, and check-again,
+Settings and quit share one at the foot of the panel.
+
+**"Yes, stop all 5" is orange.** The button turns orange when it asks for the
+second click. Under the new design the button style of macOS 14 took that
+orange and made it pale, with white lettering on top — in the panel, on this
+Mac, while the same style came out orange in Settings. It is asked for as
+glass now, and it is orange.
+
+On macOS 14 and 15 nothing looks different from 0.7.0, and a compiler older
+than Swift 6.2 still builds it.
+
+### The panel hangs from the menu bar again
+
+A menu bar panel sizes its window to what is in it, and it was not making
+the window smaller while the panel was closed. Once the list had been
+longer, the window stayed that tall, and the next opening put a shorter
+list in the middle of it. On this Mac that was a 457-point list floating 88
+points under the menu bar, in a window 633 points tall, with as much empty
+window again under it.
+
+It was the old design doing it. The same panel, opened tall, closed, made
+shorter behind the closed panel and opened again: built the way 0.7.0 was,
+the window stays 737 points; built as it is now, it has come down to 561
+by the time it opens. After a real click it opens 35 points from the top of
+the screen, which is the bottom of the menu bar.
+
+### Also
+
+The three buttons at the foot of the panel are named for what they do when
+VoiceOver reads them, rather than after the shape of their symbols: the gear
+was "Gear Shape". A row's ellipsis says which thing it is for, and the icon at
+the head of a row says what kind of thing the row is about.
+
 ## [0.7.0] — 2026-12-09
 
 Four months without a release, in which macOS 27 arrived. Most of this version

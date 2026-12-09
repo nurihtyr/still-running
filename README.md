@@ -242,6 +242,12 @@ The tests are written against swift-testing, which ships with Xcode. The Docker
 path runs against an engine of the suite's own, over a real socket, so it is
 exercised on machines that have no daemon — which is CI, and most Macs.
 
+The build writes the SDK it was built with into the app, which is what macOS
+reads to give an app its current design — Liquid Glass since macOS 26. SwiftPM
+would write 14.0 there, the lowest macOS this runs on, and the app would build
+and run in the look of macOS 14 on every newer system. `scripts/linked-sdk.sh`
+is what refuses that; `bundle.sh` and the Homebrew formula both ask it.
+
 There is a second suite that drives the real machine — it starts a container
 and boots a simulator, stops each through the same code the panel uses, and
 puts them back. It is off unless asked for, so a plain `swift test` and CI
