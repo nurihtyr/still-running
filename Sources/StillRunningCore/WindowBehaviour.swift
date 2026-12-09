@@ -53,6 +53,11 @@ public enum WindowBehaviour {
     /// that should get out of the way once it has. Anything else on screen
     /// belongs to the app itself — with no Dock icon and no document windows,
     /// the only other window of any size is the panel hanging from the menu bar.
+    ///
+    /// A window's frame is the main thread's to read, and nothing else was
+    /// keeping this honest: it was called from the main thread, and said so
+    /// nowhere.
+    @MainActor
     public static func menuBarPanel(among windows: [NSWindow], excluding id: String) -> NSWindow? {
         windows.first {
             $0.isVisible
