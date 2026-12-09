@@ -23,6 +23,8 @@ struct AwakeSection: View {
                             .font(.system(size: 9))
                             .foregroundStyle(.secondary)
                             .frame(width: 12)
+                            // The holder says why in its own words underneath.
+                            .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(holder.name)
                                 .font(.rowDetail)

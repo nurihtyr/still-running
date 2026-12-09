@@ -302,6 +302,8 @@ struct PanelView: View {
             // second, so an animation only ever got interrupted — leaving the
             // glyph at a random angle and nudging its neighbours as its bounding
             // box changed. The footer text already says "Checking…".
+            // A symbol alone is named after its shape — the gear was read as
+            // "Gear Shape" — so each of the three says what it does.
             HStack(spacing: 6) {
                 Button {
                     Task { await store.refresh() }
@@ -312,6 +314,7 @@ struct PanelView: View {
                 }
                 .disabled(store.isRefreshing)
                 .help("Check again")
+                .accessibilityLabel("Check again")
                 Button {
                     // This panel has done its job once Settings is up, and it no
                     // longer gets out of the way by itself: it used to close when
@@ -328,6 +331,7 @@ struct PanelView: View {
                         .frame(width: 16, height: 16)
                 }
                 .help("Settings")
+                .accessibilityLabel("Settings")
                 Button {
                     NSApplication.shared.terminate(nil)
                 } label: {
@@ -335,6 +339,7 @@ struct PanelView: View {
                         .frame(width: 16, height: 16)
                 }
                 .help("Quit Still Running")
+                .accessibilityLabel("Quit Still Running")
             }
             .padding(.horizontal, 4)
             .padding(.vertical, 1)

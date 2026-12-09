@@ -88,6 +88,9 @@ struct FindingRow: View {
             .overlay(
                 RoundedRectangle(cornerRadius: 7)
                     .strokeBorder(.white.opacity(0.18), lineWidth: 0.5))
+            // A symbol alone is named after its shape — "Box" for a container —
+            // so it says what kind of thing the row is about.
+            .accessibilityLabel(finding.kind.label)
     }
 
     private var titles: some View {
@@ -192,9 +195,11 @@ struct FindingRow: View {
         .menuIndicator(.hidden)
         .frame(width: 16)
         .opacity(hovering ? 1 : 0.4)
-        .disabled(store.isStopping(finding))
-        .help("More for \(finding.title)")
-    }
+            .disabled(store.isStopping(finding))
+            .help("More for \(finding.title)")
+            // A symbol alone is named after its shape; this one says for what.
+            .accessibilityLabel("More for \(finding.title)")
+        }
 
     private var stopVerb: String {
         switch finding.kind {
