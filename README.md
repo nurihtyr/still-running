@@ -43,7 +43,7 @@ Activity Monitor answers **what is using CPU right now**. Still Running answers
 | | Signal |
 | --- | --- |
 | **Automation browsers** | `--user-data-dir` outside the normal profile, `--headless`, or a remote-debugging port |
-| **Containers** | Docker, OrbStack, Colima, Podman or Rancher, aged by when the current run started |
+| **Containers** | Docker, OrbStack, Colima, Lima, Podman or Rancher, aged by when the current run started |
 | **Simulators** | Booted iOS simulators, and Android emulators named after the device |
 | **Dev servers** | node, bun, deno, vite, next, webpack, metro, astro, uvicorn, gradle daemons, watchman |
 | **Tunnels** | cloudflared, ngrok and friends, with what they're publishing |
@@ -77,7 +77,6 @@ which launches a bundler — so it is reported and stopped as the tree it is,
 named after the project it belongs to. One that has done any real work in the
 last ten minutes is left alone: that is a server you are using, not one you
 forgot.
-
 
 **A memory figure is a ceiling.** It is what the kernel charges each process,
 added up — the figure `top` prints as MEM, not what the process has in RAM,
@@ -212,12 +211,21 @@ That builds the app, puts it in `/Applications`, and starts it.
 
 Look for the ring in your menu bar — there is no Dock icon and no window.
 
-Requires macOS 14 or newer and a Swift 6 toolchain. The Command Line Tools are
-enough to build it; Xcode is only needed to run the tests.
+Requires macOS 14 or newer and Xcode. On macOS 27 the Command Line Tools alone
+cannot compile SwiftUI — since that SDK, `@State` is a macro whose
+implementation ships with Xcode — so Xcode is what this needs. It does not have
+to be the selected developer directory: the build asks each one whether it can
+compile the app, and uses the first that can for the length of the build alone.
+What `xcode-select` says is left as it was.
 
-It is developed and used daily on macOS 26. It builds and its tests pass for
-macOS 14, but nobody has run it there yet — if something looks wrong on an
-older version, [open an issue](../../issues), that is genuinely useful.
+The same goes for simulators. `simctl` comes with Xcode and not with the
+Command Line Tools, and the app looks for it in Xcode directly, so a booted
+simulator shows up however `xcode-select` is set.
+
+It is developed and used daily on macOS 27, and was on macOS 26 until 0.6.1.
+It builds and its tests pass for macOS 14, but nobody has run it there yet — if
+something looks wrong on an older version, [open an issue](../../issues), that
+is genuinely useful.
 
 To update, `brew upgrade still-running`, or `git pull && ./scripts/install.sh`.
 To uninstall, quit it from the panel and delete `/Applications/Still Running.app`
@@ -226,13 +234,13 @@ To uninstall, quit it from the panel and delete `/Applications/Still Running.app
 ## Working on it
 
 ```bash
-swift test           # 207 tests, no network, nothing touched
+swift test           # no network, nothing touched
 ./scripts/bundle.sh  # produces build/Still Running.app without installing it
 ```
 
-`swift test` needs Xcode rather than only the Command Line Tools: the tests are
-written against swift-testing, which ships with Xcode, and without it the build
-stops at `no such module 'Testing'`. Building the app itself does not need it.
+The tests are written against swift-testing, which ships with Xcode. The Docker
+path runs against an engine of the suite's own, over a real socket, so it is
+exercised on machines that have no daemon — which is CI, and most Macs.
 
 There is a second suite that drives the real machine — it starts a container
 and boots a simulator, stops each through the same code the panel uses, and
@@ -247,9 +255,11 @@ STILL_RUNNING_LIVE_TESTS=1 swift test
 
 `ProcessKit` samples the process table through `sysctl` and `libproc` into a
 serialisable `Snapshot`. `DockerClient` adds containers by speaking HTTP over
-the Docker unix socket. `SimulatorSource` adds simulators through `simctl`.
-`Detectors` turns a snapshot plus rolling history into findings, and `Actions`
-stops them behind a safety guard that no other code path can bypass.
+the Docker unix socket — whichever engine's it is, looked for again on every
+sample, because this app starts at login and outlives them all.
+`SimulatorSource` adds simulators through `simctl`. `Detectors` turns a snapshot
+plus rolling history into findings, and `Actions` stops them behind a safety
+guard that no other code path can bypass.
 
 Because a snapshot is just data, every rule is tested against recorded fixtures
 of real machine states — including the one where the user's own Chrome must not

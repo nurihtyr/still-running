@@ -2,6 +2,170 @@
 
 What changed, in the words of someone using it rather than someone writing it.
 
+## [0.7.0] — 2026-12-09
+
+Four months without a release, in which macOS 27 arrived. Most of this version
+is what that did. The app could not be built, it could not see a simulator, and
+on a Mac whose container engine was started after the app was, it never saw a
+container.
+
+**Xcode is required to build this on macOS 27.** It does not have to be the
+selected developer directory, and nothing about the machine has to change.
+
+### It builds on macOS 27
+
+Since the macOS 27 SDK, SwiftUI's `@State` is a macro, and the plugin that
+implements it ships with Xcode and not with the Command Line Tools. On a Mac
+with Xcode installed and the Command Line Tools selected — which is what
+Homebrew builds with — every way of installing this stopped at:
+
+    error: external macro implementation type 'SwiftUIMacros.StateMacro'
+    could not be found for macro 'State()'
+
+The build now asks each developer directory whether it can compile one `@State`
+and uses the first that can, for the length of the build alone. What
+`xcode-select` says is left as it was.
+
+Homebrew needed one thing more. It builds inside a sandbox of its own, and the
+compiler puts another around the macro plugins it runs — and macOS allows a
+process one sandbox, not two. Inside Homebrew's, the compiler's plugin server
+could not start and every `@State` still read "could not be found". So there
+the compiler is asked not to add its own. The build stays in Homebrew's
+sandbox, and the only plugins it loads are Apple's.
+
+0.6.1 went out saying the Command Line Tools were enough. On macOS 26 they
+were. CI only ever built with Xcode selected, which is why nobody found out
+until a Mac updated itself; it now builds once more the way such a Mac does.
+
+### Simulators show up however Xcode is selected
+
+`simctl` comes with Xcode and not with the Command Line Tools, and `xcrun`
+searches only whichever of the two is selected. With the Command Line Tools
+selected, `xcrun simctl` answers `unable to find utility "simctl"` and exits
+with 72 — which this app read as "no simulators are booted", every time, for as
+long as the Mac stayed that way. A booted simulator was never on the list.
+
+`simctl` is looked for directly now: where the environment says, then the
+selected directory, then the newest Xcode in either Applications folder.
+
+The tool's exit status went unread as well, so a shutdown that failed would
+have been reported as one that worked. It is an error now, in the tool's own
+words.
+
+Tried on that Mac, with an iPhone booted and the Command Line Tools selected:
+0.6.1 saw no device. This version listed it, shut it down through the same code
+the panel uses, and booted it again.
+
+`simctl` is not asked on every sample either. It takes ninety milliseconds to
+start and has nothing new to say while the same devices are up: with a
+simulator booted, a sample was 221 ms on a busy machine, and most of it was
+that. It is asked when the booted devices change. A sample is 40 ms now.
+
+### Containers appear when the engine does
+
+This app starts at login, so it is easily running before OrbStack or Docker
+Desktop is. It looked for an engine once, when it launched, and never again: on
+a Mac where the engine was started afterwards, no container was ever listed,
+until the app itself was restarted. On the Mac this is written on the app had
+been running for twenty-eight days straight when this was found.
+
+The engine is looked for again on every sample, and stopping one and starting
+it again look too. Colima's other profiles and Lima's machines are looked at as
+well; only Colima's `default` profile used to be.
+
+Tried on that Mac, with OrbStack started after both versions were: 0.6.1 never
+listed the container, and its Stop answered `noDockerDaemon` while the
+container went on running. This version had it in its first sample after the
+engine started it, stopped it, and started it again.
+
+### An engine hanging up no longer fails the request
+
+Every request to the engine ends with the engine closing the connection — that
+is what asking for `Connection: close` means. The network stack can report that
+twice: as a change of state, and as the end of what is being read. The socket
+client let either one finish the request, and whichever arrived first won. When
+the state arrived first, a request whose whole answer had already been sent
+failed with "Network is down".
+
+Measured against an engine that answers at once: three runs of forty requests,
+of which seventeen, twenty-four and twenty-nine failed. The same three runs
+with the fix: none.
+
+Whether a real engine is ever reported both ways was measured afterwards, on
+OrbStack: forty requests, and the hang-up came as the end of the read every
+time, with no change of state behind it — and eight hundred requests with the
+old code, of which not one failed. So this is not something anyone has watched
+happen on a real engine. It is fixed because the old code depended on which of
+two reports came first and nothing on the socket says which that will be; the
+tests have an engine that can be made to answer forty times in a row.
+
+### An engine that is not there is not waited for
+
+A socket file left behind by an engine that crashed, or an engine quit between
+two samples: the connection cannot be made, and the network stack parks it in
+a state nobody was listening for. Every request then waited out its whole
+timeout — ten seconds — and learned nothing. With a sample every five seconds
+while the panel is open, that is a panel saying "Checking…" for as long as the
+file stayed there. It is refused at once now.
+
+An engine that takes the connection and says nothing is a different thing, and
+is what the timeout is for. It costs one slow sample and is then left alone for
+thirty seconds, instead of a slow sample every time. And asking it for the list
+gives up after five seconds rather than ten; a click on Stop still gets its
+ten.
+
+### A simulator says what it is holding
+
+An Android emulator has always been able to. An iOS simulator showed nothing
+under its age, while the device's daemons — all of them in this Mac's process
+table — can be the largest thing running on it. The header's "held" figure took
+the row's word and left them out too. A simulator now counts everything beneath
+its `launchd_sim`, and the row and the header both say so.
+
+The first figure it showed was three times too large. It added up what each of
+the device's processes had in RAM, which on a 16 GB Mac came to between 15 and
+23 GB for one iPhone: the runtime's code is in every one of those processes,
+and resident size counts it for each. So every memory figure in the app is now
+what the kernel charges a process — the figure `top` prints as MEM — which for
+the same device was 10 GB. Even that is more than the device costs: shutting it
+down gave the machine back five, because its processes share a good deal among
+themselves as well. So the figure is said as a ceiling — "up to 10.2 GB across
+217 processes" — and the header's total is "up to" too.
+
+The row also says how many processes the device is running, which is a count
+and not an estimate.
+
+A runtime built for one kind of device is named by its version. The one Xcode
+27.2 has for iPhone Duo carries the hardware in its identifier, and the row
+read `iOS 27.2.iPhone19.4`; it reads `iOS 27.2` now, as `simctl` names it.
+
+### Errors are said in words
+
+A container that would not stop read
+`Could not stop: status(404, "{\"message\":\"No such container: web\"}")`. It
+reads `Could not stop: the engine answered 404: No such container: web` now,
+and every other failure is a sentence too.
+
+### Also
+
+- The build is free of warnings under the macOS 27 SDK. It carried five: a
+  deprecated `String(cString:)`, and a window lookup that read the main
+  thread's state without saying it ran there.
+- The process table is read with room to spare, and read again if a process is
+  born between the kernel being asked how big it is and the table being read.
+  The kernel keeps the whole answer when that happens (ENOMEM, measured), and
+  an empty table in the history emptied every rate that crossed it.
+- A pid that has been reused is no longer treated as the process that had it.
+- SECURITY.md said there was no update check and no login item. There have been
+  both since 0.4.0; it says so now.
+- The test suite runs the Docker path against an engine of its own, over a real
+  socket: finding it, listing, stopping, starting again, hanging, crashing.
+  Nothing did, without a daemon installed.
+- One row does not get a "Stop all 1" button under it. It has its own.
+- A setting that matches none of its menu's choices — written by hand, or left
+  by a version with other choices — reads "Custom" in the menu, where it used
+  to leave the menu blank.
+
 ## [0.6.1] — 2026-08-12
 
 ### It has an icon now
