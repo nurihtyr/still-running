@@ -189,11 +189,17 @@ public struct SimctlSource: SimulatorControl {
     }
 
     /// "com.apple.CoreSimulator.SimRuntime.iOS-26-5" -> "iOS 26.5"
+    ///
+    /// A runtime built for one kind of device carries the hardware after the
+    /// version, as "iOS-27-2-iPhone19-4" — which simctl itself lists as
+    /// "iOS 27.2" — so the name ends with the last number of the version.
     static func friendlyRuntime(_ identifier: String) -> String {
         let tail = identifier.split(separator: ".").last.map(String.init) ?? identifier
         let parts = tail.split(separator: "-").map(String.init)
         guard parts.count >= 2 else { return tail }
-        return parts[0] + " " + parts.dropFirst().joined(separator: ".")
+        let version = parts.dropFirst().prefix { UInt64($0) != nil }
+        guard !version.isEmpty else { return parts[0] }
+        return parts[0] + " " + version.joined(separator: ".")
     }
 
     /// Runs the tool and insists that it worked. Its exit status used to be

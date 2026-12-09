@@ -18,6 +18,19 @@ import Foundation
     #expect(devices[0].runtime == "iOS 26.5")
 }
 
+@Test func namesARuntimeBuiltForOneKindOfDeviceByItsVersion() throws {
+    // What Xcode 27.2 reports for a booted iPhone Duo: the identifier carries
+    // the hardware and the name does not. The row read "iOS 27.2.iPhone19.4".
+    let payload = """
+    {"devices":{"com.apple.CoreSimulator.SimRuntime.iOS-27-2-iPhone19-4":[
+      {"udid":"A1B2","name":"iPhone Duo","state":"Booted","isAvailable":true}]}}
+    """
+    #expect(try SimctlSource.decodeBooted(Data(payload.utf8))[0].runtime == "iOS 27.2")
+
+    #expect(SimctlSource.friendlyRuntime("com.apple.CoreSimulator.SimRuntime.watchOS-27-2") == "watchOS 27.2")
+    #expect(SimctlSource.friendlyRuntime("com.apple.CoreSimulator.SimRuntime.iOS-18-0") == "iOS 18.0")
+}
+
 @Test func ignoresDevicesThatAreNotBooted() throws {
     let payload = """
     {"devices":{"com.apple.CoreSimulator.SimRuntime.iOS-26-5":[
