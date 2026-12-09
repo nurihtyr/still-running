@@ -78,7 +78,11 @@ private final class FakeEngine: @unchecked Sendable {
         }
 
         listener = fd
-        DispatchQueue.global().async { self.serve() }
+        // On a thread of its own, not on one of the system's queues: this loop
+        // blocks for as long as the engine lives, and a queue has a fixed
+        // number of threads for everything that runs on it — which includes
+        // the network stack's callbacks, the very thing a request waits on.
+        Thread.detachNewThread { self.serve() }
     }
 
     /// Stops answering, and takes the socket file with it — the way an engine
@@ -114,12 +118,21 @@ private final class FakeEngine: @unchecked Sendable {
             lock.unlock()
             guard listening >= 0 else { return }
             let peer = accept(listening, nil, nil)
-            guard peer >= 0 else { return }
+            guard peer >= 0 else {
+                // A connection the client gave up on before it was taken, a
+                // signal, a moment without a descriptor to spare: none of them
+                // is the end of the engine, and taking any of them for it left
+                // every connection after that waiting in the backlog for the
+                // whole timeout. A stopped listener is the end, and the loop
+                // reads that on its way round.
+                usleep(1_000)
+                continue
+            }
             lock.lock()
             peers.append(peer)
             accepted += 1
             lock.unlock()
-            DispatchQueue.global().async { self.answer(peer) }
+            Thread.detachNewThread { self.answer(peer) }
         }
     }
 
@@ -144,12 +157,16 @@ private final class FakeEngine: @unchecked Sendable {
         hangUp(peer)
     }
 
-    /// Forgets the connection before closing it, so a descriptor's number is
-    /// never closed twice.
+    /// Closes a connection, and only the first time round. `closeUp` takes the
+    /// connections it finds and closes them itself; one it has already taken
+    /// is left alone here, because by now its number may be something else's —
+    /// a connection another test is waiting on, closed from under it.
     private func hangUp(_ peer: Int32) {
         lock.lock()
+        let mine = peers.contains { $0 == peer }
         peers.removeAll { $0 == peer }
         lock.unlock()
+        guard mine else { return }
         close(peer)
     }
 
@@ -251,7 +268,7 @@ private func source(watching engine: FakeEngine, timeout: TimeInterval = 5,
     #expect(engine.connectionsTaken == 1)
 }
 
-@Test func anEngineThatWasQuitIsReplacedWithoutAWait() async throws {
+@Test func anEngineQuitWhileTheAppRunsIsReplacedWithoutAWait() async throws {
     let quit = FakeEngine(name: "a.sock", container: "old123")
     let replacement = FakeEngine(name: "b.sock", container: "new456")
     try quit.start()
@@ -259,6 +276,17 @@ private func source(watching engine: FakeEngine, timeout: TimeInterval = 5,
     let source = LiveSnapshotSource(docker: docker, simulators: NoSimulators(), containerTimeout: 30)
 
     let before = await source.sample()
+    if before.containers.isEmpty {
+        // Which side sat still is the whole question when this fails, and the
+        // log said nothing the one time it has: on a shared runner, with every
+        // other test against an engine passing around it.
+        let direct = try? await DockerClient(socketPath: quit.socketPath).containers(timeout: 2)
+        let afterwards = direct?.isEmpty == false ? "answered" : "did not answer"
+        var said = "the first sample came back empty. The engine had taken "
+        said += "\(quit.connectionsTaken) connection(s) and read \(quit.requests). "
+        said += "Asked straight afterwards, it \(afterwards)."
+        Issue.record("\(said)")
+    }
     #expect(before.containers.map(\.id) == ["old123"])
 
     quit.stop()
