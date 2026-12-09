@@ -66,3 +66,69 @@ private func container(name: String, hoursUp: Double) -> ContainerSample {
     #expect(findings.count == 1)
     #expect(findings[0].detail.contains("booted"))
 }
+
+// MARK: What a device is holding
+
+private let runtimeRoot = "/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS.simruntime/Contents/Resources/RuntimeRoot"
+
+/// One booted device as the process table shows it: everything descends from
+/// the device's own `launchd_sim`.
+private func bootedDevice(udid: String, launchd pid: Int32, memory: [UInt64]) -> [ProcessSample] {
+    let home = "/Users/x/Library/Developer/CoreSimulator/Devices/\(udid)"
+    var processes = [Fixtures.process(pid: pid, path: "\(runtimeRoot)/sbin/launchd_sim",
+                                       args: ["launchd_sim", "\(home)/data"], ageHours: 5, rssMB: 20)]
+    var parent = pid
+    for (index, megabytes) in memory.enumerated() {
+        let child = pid + Int32(index) + 1
+        processes.append(Fixtures.process(
+            pid: child, ppid: parent, path: "\(home)/data/Containers/Bundle/Application/7/App.app/App",
+            args: ["App"], ageHours: 4, rssMB: megabytes))
+        parent = child
+    }
+    return processes
+}
+
+private let booted = SimulatorSample(id: "A1B2", name: "iPhone 17 Pro", runtime: "iOS 26.5",
+                                     bootedAt: Fixtures.now.addingTimeInterval(-5 * 3600))
+
+@Test func aSimulatorRowSaysWhatTheDeviceIsHolding() {
+    // The row used to carry nothing under its age, while the device was the
+    // largest thing on the Mac — and the header's "held" figure agreed.
+    let processes = bootedDevice(udid: "A1B2", launchd: 300, memory: [100, 300, 80])
+    let findings = SimulatorDetector().findings(
+        in: Fixtures.snapshot(processes: processes, simulators: [booted]),
+        history: History(), settings: Settings())
+
+    #expect(findings.count == 1)
+    #expect(findings[0].memoryBytes == 500 * 1_048_576)   // launchd_sim's own 20 too
+    #expect(findings[0].explanation.contains("holding 500 MB across 4 processes"))
+    #expect(findings[0].details.contains("Holding: 500 MB across 4 processes"))
+    // A device ticking over is a thing sitting there, not a thing burning
+    // CPU: the row stays grey and says what it holds.
+    #expect(findings[0].cpuPercent == 0)
+}
+
+@Test func eachDeviceIsCountedOnItsOwn() {
+    let processes = bootedDevice(udid: "A1B2", launchd: 300, memory: [100])
+        + bootedDevice(udid: "C3D4", launchd: 400, memory: [1024, 300])
+    let other = SimulatorSample(id: "C3D4", name: "iPad Pro", runtime: "iPadOS 26.5",
+                                bootedAt: Fixtures.now.addingTimeInterval(-3 * 3600))
+    let findings = SimulatorDetector().findings(
+        in: Fixtures.snapshot(processes: processes, simulators: [booted, other]),
+        history: History(), settings: Settings())
+
+    #expect(findings.map(\.title) == ["iPhone 17 Pro", "iPad Pro"])   // oldest first
+    #expect(findings.map(\.memoryBytes) == [120 * 1_048_576, 1_344 * 1_048_576])
+}
+
+@Test func aDeviceThatCannotBeFoundStillGetsARow() {
+    // simctl says it is booted and there is no launchd_sim to be seen: still
+    // a device that is switched on, with nothing to say about its size.
+    let findings = SimulatorDetector().findings(
+        in: Fixtures.snapshot(processes: [], simulators: [booted]),
+        history: History(), settings: Settings())
+
+    #expect(findings.count == 1)
+    #expect(findings[0].memoryBytes == 0)
+    #expect(!findings[0].explanation.contains("holding"))
+}
