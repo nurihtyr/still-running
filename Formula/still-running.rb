@@ -1,8 +1,8 @@
 class StillRunning < Formula
   desc "Menu bar app that finds the containers, simulators and processes you forgot"
   homepage "https://github.com/selinihtyr/still-running"
-  url "https://github.com/selinihtyr/still-running/archive/refs/tags/v0.7.0.tar.gz"
-  sha256 "186919ec158126cd6cc21a8f3037b94dde822913286e7335e2f501a29a414ec1"
+  url "https://github.com/selinihtyr/still-running/archive/refs/tags/v0.7.1.tar.gz"
+  sha256 "223b54a398be858b2b9961f016bbd9fd2bcc1d6102df9e37db06edad5df076d0"
   license "MIT"
   head "https://github.com/selinihtyr/still-running.git", branch: "main"
 
