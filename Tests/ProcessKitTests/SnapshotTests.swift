@@ -24,7 +24,35 @@ import Foundation
     #expect(decoded.processes.count == 1)
     #expect(decoded.processes[0].arguments == ["thing", "--flag"])
     #expect(decoded.processes[0].residentBytes == 64 * 1_048_576)
+    #expect(decoded.processes[0].footprintBytes == 64 * 1_048_576)   // never given: resident stands in
     #expect(decoded.ownPID == 7)
+}
+
+@Test func aFootprintGivenIsTheFigureKeptThroughJSON() throws {
+    let sample = ProcessSample(
+        pid: 42, ppid: 1, uid: 501, executablePath: "/usr/bin/thing", arguments: [],
+        startedAt: Date(timeIntervalSince1970: 1_000_000), hasControllingTTY: false,
+        cpuTimeNanos: 0, residentBytes: 300 * 1_048_576, footprintBytes: 100 * 1_048_576)
+    let snapshot = Snapshot(takenAt: sample.startedAt, processes: [sample], containers: [],
+                            simulators: [], currentUID: 501, ownPID: 7)
+
+    let decoded = try JSONDecoder().decode(Snapshot.self, from: JSONEncoder().encode(snapshot))
+
+    #expect(decoded.processes[0].residentBytes == 300 * 1_048_576)
+    #expect(decoded.processes[0].footprintBytes == 100 * 1_048_576)
+}
+
+@Test func aSampleWrittenBeforeThereWasAFootprintStillReads() throws {
+    // What 0.6.1 and earlier wrote for a process: no footprint, because
+    // nothing read one.
+    let json = """
+    {"pid":42,"ppid":1,"uid":501,"executablePath":"/usr/bin/thing","arguments":["thing"],
+     "startedAt":0,"hasControllingTTY":false,"cpuTimeNanos":0,"residentBytes":1024}
+    """
+    let sample = try JSONDecoder().decode(ProcessSample.self, from: Data(json.utf8))
+
+    #expect(sample.arguments == ["thing"])
+    #expect(sample.footprintBytes == 1024)
 }
 
 @Test func processNameIsTheLastPathComponent() {

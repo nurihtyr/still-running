@@ -100,7 +100,10 @@ struct PanelView: View {
             return "Everything alive was started recently or is doing work."
         }
         let memory = store.findings.reduce(UInt64(0)) { $0 + $1.memoryBytes }
-        let held = memory > 0 ? "\(Formatting.memory(memory)) held · " : ""
+        // "Up to", because it is a ceiling: a row's figure is what its
+        // processes are charged, and memory two of them share is charged to
+        // both. A booted simulator runs two hundred processes.
+        let held = memory > 0 ? "up to \(Formatting.memory(memory)) held · " : ""
         return held + "stopping is reversible, nothing is deleted"
     }
 

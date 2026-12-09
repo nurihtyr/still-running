@@ -62,7 +62,7 @@ public struct AwakeDetector: Detector {
                         ? oldest.reason
                         : "\(sorted.count) processes · \(oldest.reason)",
                     cpuPercent: sorted.reduce(0) { $0 + (history.cpuPercent(pid: $1.process.pid) ?? 0) },
-                    memoryBytes: sorted.reduce(0) { $0 + $1.process.residentBytes },
+                    memoryBytes: sorted.reduce(0) { $0 + $1.process.footprintBytes },
                     // The assertion's age, not the process's: something that ran
                     // all day and only asked for wakefulness an hour ago has
                     // been costing you an hour.

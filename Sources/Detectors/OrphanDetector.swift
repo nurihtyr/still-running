@@ -59,7 +59,7 @@ public struct OrphanDetector: Detector {
                 title: process.name,
                 detail: "no terminal, adopted by launchd",
                 cpuPercent: cpu,
-                memoryBytes: process.residentBytes,
+                memoryBytes: process.footprintBytes,
                 age: age,
                 target: .processes([process.pid]),
                 severity: cpu >= 50 ? .urgent : .notable,

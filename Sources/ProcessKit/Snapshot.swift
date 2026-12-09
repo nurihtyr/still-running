@@ -11,15 +11,23 @@ public struct ProcessSample: Codable, Sendable, Identifiable, Equatable {
     /// Cumulative user + system CPU time. Rates must be derived from deltas.
     public let cpuTimeNanos: UInt64
     public let residentBytes: UInt64
+    /// What the kernel charges this process for memory — the figure `top`
+    /// prints as MEM, and what every memory figure in the app is made of.
+    /// Resident size says what is in RAM, which counts the system's own code
+    /// once for every process that maps it and says nothing about what has
+    /// been compressed.
+    public let footprintBytes: UInt64
 
     public var id: Int32 { pid }
 
     /// Last path component of the executable, e.g. "Google Chrome Helper".
     public var name: String { (executablePath as NSString).lastPathComponent }
 
+    /// - Parameter footprintBytes: left out, the resident size stands in —
+    ///   which is what a sample written before this existed would have meant.
     public init(pid: Int32, ppid: Int32, uid: UInt32, executablePath: String,
                 arguments: [String], startedAt: Date, hasControllingTTY: Bool,
-                cpuTimeNanos: UInt64, residentBytes: UInt64) {
+                cpuTimeNanos: UInt64, residentBytes: UInt64, footprintBytes: UInt64? = nil) {
         self.pid = pid
         self.ppid = ppid
         self.uid = uid
@@ -29,6 +37,28 @@ public struct ProcessSample: Codable, Sendable, Identifiable, Equatable {
         self.hasControllingTTY = hasControllingTTY
         self.cpuTimeNanos = cpuTimeNanos
         self.residentBytes = residentBytes
+        self.footprintBytes = footprintBytes ?? residentBytes
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case pid, ppid, uid, executablePath, arguments, startedAt, hasControllingTTY
+        case cpuTimeNanos, residentBytes, footprintBytes
+    }
+
+    /// Field by field, so that a sample written without a footprint still
+    /// reads — as one whose resident size is the nearest thing to it.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        pid = try container.decode(Int32.self, forKey: .pid)
+        ppid = try container.decode(Int32.self, forKey: .ppid)
+        uid = try container.decode(UInt32.self, forKey: .uid)
+        executablePath = try container.decode(String.self, forKey: .executablePath)
+        arguments = try container.decode([String].self, forKey: .arguments)
+        startedAt = try container.decode(Date.self, forKey: .startedAt)
+        hasControllingTTY = try container.decode(Bool.self, forKey: .hasControllingTTY)
+        cpuTimeNanos = try container.decode(UInt64.self, forKey: .cpuTimeNanos)
+        residentBytes = try container.decode(UInt64.self, forKey: .residentBytes)
+        footprintBytes = try container.decodeIfPresent(UInt64.self, forKey: .footprintBytes) ?? residentBytes
     }
 }
 

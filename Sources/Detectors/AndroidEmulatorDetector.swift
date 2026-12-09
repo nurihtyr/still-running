@@ -24,7 +24,7 @@ public struct AndroidEmulatorDetector: Detector {
                 guard !group.isEmpty else { return nil }
 
                 let age = snapshot.takenAt.timeIntervalSince(seed.startedAt)
-                let memory = group.totalResidentBytes
+                let memory = group.totalFootprintBytes
                 guard age >= settings.minimumAge else { return nil }
 
                 let device = Self.deviceName(seed) ?? "Android emulator"

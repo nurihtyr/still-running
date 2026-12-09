@@ -18,7 +18,7 @@ public struct IsolatedBrowserDetector: Detector {
             guard let root = sorted.first else { return nil }
 
             let age = snapshot.takenAt.timeIntervalSince(root.startedAt)
-            let memory = group.reduce(UInt64(0)) { $0 + $1.residentBytes }
+            let memory = group.totalFootprintBytes
             let sustained = groupSustainedCPU(group, history, over: settings.sustainedCPUWindow)
             let idle = history.idleDuration(pid: root.pid, below: settings.idleCPUPercent)
 

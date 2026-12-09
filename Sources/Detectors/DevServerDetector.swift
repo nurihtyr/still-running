@@ -49,7 +49,7 @@ public struct DevServerDetector: Detector {
             guard !group.isEmpty, let label = Self.label(for: seed) else { return nil }
 
             let age = snapshot.takenAt.timeIntervalSince(seed.startedAt)
-            let memory = group.totalResidentBytes
+            let memory = group.totalFootprintBytes
             let sustained = groupSustainedCPU(group, history, over: settings.sustainedCPUWindow)
             let idle = history.idleDuration(pid: seed.pid, below: settings.idleCPUPercent)
             guard settings.crossesThreshold(age: age, sustainedCPU: sustained,

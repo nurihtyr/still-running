@@ -78,6 +78,14 @@ named after the project it belongs to. One that has done any real work in the
 last ten minutes is left alone: that is a server you are using, not one you
 forgot.
 
+
+**A memory figure is a ceiling.** It is what the kernel charges each process,
+added up — the figure `top` prints as MEM, not what the process has in RAM,
+which counts the system's own code once per process and read 23 GB for a
+single simulator on a 16 GB Mac. Memory that two processes of one row share is
+charged to both, which is why the header says "up to": a booted iPhone reads
+about 10 GB, and shutting it down gives the machine back five.
+
 A tunnel is listed on age alone. Everything else here wastes a core; a tunnel
 you forgot is still publishing a port on your machine to the internet.
 

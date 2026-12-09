@@ -133,8 +133,22 @@ public final class LiveProcessSource: Sendable {
             cpuTimeNanos: gotInfo
                 ? Self.nanoseconds(fromMachTicks: info.pti_total_user + info.pti_total_system)
                 : 0,
-            residentBytes: gotInfo ? info.pti_resident_size : 0
+            residentBytes: gotInfo ? info.pti_resident_size : 0,
+            footprintBytes: Self.footprint(of: pid)
         )
+    }
+
+    /// What the kernel charges a process for memory, or nil when it will not
+    /// say — which it does not for a process that belongs to another user.
+    private static func footprint(of pid: Int32) -> UInt64? {
+        var usage = rusage_info_current()
+        let read = withUnsafeMutablePointer(to: &usage) {
+            $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) {
+                proc_pid_rusage(pid, RUSAGE_INFO_V2, $0)
+            }
+        }
+        guard read == 0 else { return nil }
+        return usage.ri_phys_footprint
     }
 
     private func executablePath(_ pid: Int32) -> String {

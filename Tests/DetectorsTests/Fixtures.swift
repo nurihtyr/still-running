@@ -10,13 +10,19 @@ enum Fixtures {
     static let chromeFramework =
         "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/150.0.7871.186/Helpers"
 
+    /// - Parameters:
+    ///   - rssMB: what is resident.
+    ///   - footprintMB: what the kernel charges; left out, the same as what is
+    ///     resident, as it is for a sample written before anyone read it.
     static func process(pid: Int32, ppid: Int32 = 1, path: String, args: [String],
                         ageHours: Double = 0.1, uid: UInt32 = 501, tty: Bool = false,
-                        cpuNanos: UInt64 = 0, rssMB: UInt64 = 50) -> ProcessSample {
+                        cpuNanos: UInt64 = 0, rssMB: UInt64 = 50,
+                        footprintMB: UInt64? = nil) -> ProcessSample {
         ProcessSample(
             pid: pid, ppid: ppid, uid: uid, executablePath: path, arguments: args,
             startedAt: now.addingTimeInterval(-ageHours * 3600), hasControllingTTY: tty,
-            cpuTimeNanos: cpuNanos, residentBytes: rssMB * 1_048_576)
+            cpuTimeNanos: cpuNanos, residentBytes: rssMB * 1_048_576,
+            footprintBytes: footprintMB.map { $0 * 1_048_576 })
     }
 
     /// Chrome's own tabs: a browser process with no --user-data-dir, plus helpers.

@@ -34,7 +34,7 @@ public struct TunnelDetector: Detector {
                 title: process.name,
                 detail: target ?? "tunnel",
                 cpuPercent: history.cpuPercent(pid: process.pid) ?? 0,
-                memoryBytes: process.residentBytes,
+                memoryBytes: process.footprintBytes,
                 age: age,
                 target: .processes([process.pid]),
                 severity: .urgent,

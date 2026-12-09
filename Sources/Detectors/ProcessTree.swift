@@ -41,5 +41,9 @@ extension Array where Element == ProcessSample {
         return roots.map(\.pid) + rest.map(\.pid)
     }
 
-    var totalResidentBytes: UInt64 { reduce(0) { $0 + $1.residentBytes } }
+    /// What the group's processes are charged, added up. Memory that two of
+    /// them share is charged to both, so this is the most that stopping the
+    /// group can give back, and not a promise of what it will: a simulator's
+    /// processes read 10 GB where shutting the device down returned five.
+    var totalFootprintBytes: UInt64 { reduce(0) { $0 + $1.footprintBytes } }
 }
