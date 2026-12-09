@@ -278,13 +278,16 @@ this machine a busy loop read 98% from a 0.6 second gap and 10% measured
 properly, which for a browser's helpers counted together is the difference
 between a calm row and a three-figure one.
 
-**It stays out of the way.** A sample costs about 115 ms and runs every five
-seconds while the panel is open, once a minute while it is closed. Getting
-there took work: reading every process's arguments meant a megabyte-sized
-buffer per process, which cost 614 ms per sweep. Arguments cannot change while
-a process lives, so they are cached against its start time; container start
-times are inspected once; and `simctl`, the most expensive call of all, is only
-spawned when a booted device's `launchd_sim` is actually there.
+**It stays out of the way.** A sample costs about 10 ms on this machine with
+nothing else to ask, and about 40 with ten containers listed, and runs every
+five seconds while the panel is open, once a minute while it is closed.
+Getting there took work: reading every process's arguments meant a
+megabyte-sized buffer per process, which cost 614 ms per sweep. Arguments
+cannot change while a process lives, so they are cached against its start
+time; container start times are inspected once; and `simctl`, the most
+expensive call of all, is only spawned when a booted device's `launchd_sim` is
+there — and then only when those change, because it takes 90 ms to be told
+each time that the same device is still on.
 
 ## License
 
