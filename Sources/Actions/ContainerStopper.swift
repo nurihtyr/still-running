@@ -2,12 +2,19 @@ import Foundation
 import DockerClient
 
 public struct ContainerStopper: ContainerStopping {
-    private let client: DockerClient?
+    private let docker: DockerDiscovery
 
-    public init(client: DockerClient? = DockerClient.discover()) { self.client = client }
+    public init(docker: DockerDiscovery = DockerDiscovery()) { self.docker = docker }
 
     public func stop(id: String) async throws {
-        guard let client else { throw StopError.noDockerDaemon }
-        try await client.stop(id: id)
+        // Looked for now, not when the app launched: the engine that listed
+        // this container is not always the one that was running then.
+        guard let client = docker.client() else { throw StopError.noDockerDaemon }
+        do {
+            try await client.stop(id: id)
+        } catch {
+            docker.engineDidNotAnswer()
+            throw error
+        }
     }
 }

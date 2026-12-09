@@ -50,6 +50,66 @@ private final class StartTimeCache: @unchecked Sendable {
     }
 }
 
+/// Which engine is running right now.
+///
+/// Asked again whenever it matters, because the app is a login item and
+/// outlives every engine on the machine. It used to look once, at launch. A
+/// Mac where OrbStack or Docker Desktop is opened after the menu bar comes up
+/// then never showed a container at all, until the app itself was restarted.
+/// On the Mac this is written on the app had been running for twenty-eight
+/// days when this was found: twenty-eight days in which any engine started
+/// after the first minute would never have been looked at.
+public final class DockerDiscovery: @unchecked Sendable {
+    private struct State {
+        var client: DockerClient?
+        /// Set while an engine that is there is not answering.
+        var retryAfter: Date?
+    }
+
+    private let lock = NSLock()
+    private var state = State()
+    private let candidates: @Sendable () -> [String]
+    private let socketExists: @Sendable (String) -> Bool
+    private let cooldown: TimeInterval
+
+    /// - Parameter cooldown: how long an engine that did not answer is left
+    ///   alone before being asked again.
+    public init(candidates: @escaping @Sendable () -> [String] = { DockerClient.socketCandidates() },
+                socketExists: @escaping @Sendable (String) -> Bool = {
+                    FileManager.default.fileExists(atPath: $0)
+                },
+                cooldown: TimeInterval = 30) {
+        self.candidates = candidates
+        self.socketExists = socketExists
+        self.cooldown = cooldown
+    }
+
+    /// The engine's client, or nil while there is none to talk to.
+    public func client(now: Date = Date()) -> DockerClient? {
+        lock.lock(); defer { lock.unlock() }
+        if let retryAfter = state.retryAfter, now < retryAfter { return nil }
+        state.retryAfter = nil
+        if state.client == nil {
+            state.client = candidates().first { socketExists($0) }.map(DockerClient.init)
+        }
+        return state.client
+    }
+
+    /// The last request got no answer, so the engine is forgotten.
+    ///
+    /// A socket that is still there belongs to an engine that is starting up
+    /// or stuck, and asking it again every few seconds would stall every
+    /// sample for as long as it stays that way — so it is left alone for a
+    /// while. A socket that has gone belongs to an engine that was quit, and
+    /// the next look may find a different one in its place.
+    public func engineDidNotAnswer(now: Date = Date()) {
+        lock.lock(); defer { lock.unlock() }
+        let stillThere = state.client.map { socketExists($0.socketPath) } ?? false
+        state.client = nil
+        state.retryAfter = stillThere ? now.addingTimeInterval(cooldown) : nil
+    }
+}
+
 public struct DockerClient: Sendable {
     private let http: UnixSocketHTTP
     private let startTimes = StartTimeCache()
@@ -57,33 +117,42 @@ public struct DockerClient: Sendable {
 
     public init(socketPath: String) { self.http = UnixSocketHTTP(socketPath: socketPath) }
 
+    public var socketPath: String { http.socketPath }
+
     /// Every engine that speaks the Docker API, in the order they are most
     /// likely to be the one in use. Podman, Colima and Rancher all serve the
     /// same protocol, so supporting them is a matter of knowing where they put
     /// their socket.
-    public static func socketCandidates(home: String = NSHomeDirectory()) -> [String] {
-        [
+    public static func socketCandidates(home: String = NSHomeDirectory(),
+                                        contents: (String) -> [String] = {
+                                            (try? FileManager.default.contentsOfDirectory(atPath: $0)) ?? []
+                                        }) -> [String] {
+        var sockets = [
             "\(home)/.orbstack/run/docker.sock",                              // OrbStack
             "\(home)/.docker/run/docker.sock",                                // Docker Desktop
-            "\(home)/.colima/default/docker.sock",                            // Colima
             "\(home)/.rd/docker.sock",                                        // Rancher Desktop
             "\(home)/.local/share/containers/podman/machine/podman.sock",     // Podman
-            "/var/run/docker.sock",
+            "/var/run/docker.sock",                                           // wherever the above symlink it
         ]
+        // One socket per Colima profile and per Lima machine, and the name of
+        // each is the user's to choose. Only Colima's `default` profile was
+        // looked at, which made a second one invisible.
+        sockets += contents("\(home)/.colima").sorted().map { "\(home)/.colima/\($0)/docker.sock" }
+        sockets += contents("\(home)/.lima").sorted().map { "\(home)/.lima/\($0)/sock/docker.sock" }
+        return sockets
     }
 
-    /// A client for the first socket that exists, or nil when no daemon is installed.
-    public static func discover() -> DockerClient? {
-        socketCandidates()
-            .first { FileManager.default.fileExists(atPath: $0) }
-            .map(DockerClient.init)
+    /// A client for the first of these sockets that exists, or nil when there is none.
+    public static func discover(in candidates: [String] = socketCandidates()) -> DockerClient? {
+        candidates.first { FileManager.default.fileExists(atPath: $0) }.map(DockerClient.init)
     }
 
     /// Running containers, each with the time it was last *started*. The list
     /// endpoint only reports `Created`, which for a restarted container can be
     /// weeks older than its current run, so start times come from inspect.
-    public func containers() async throws -> [DockerContainer] {
-        let response = try await http.send(method: "GET", path: "/\(Self.apiVersion)/containers/json")
+    public func containers(timeout: TimeInterval = 10) async throws -> [DockerContainer] {
+        let response = try await http.send(method: "GET", path: "/\(Self.apiVersion)/containers/json",
+                                           timeout: timeout)
         guard response.status == 200 else {
             throw HTTPError.status(response.status, String(decoding: response.body, as: UTF8.self))
         }

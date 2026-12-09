@@ -1,6 +1,7 @@
 import Testing
 import Foundation
 @testable import StillRunningCore
+import DockerClient
 import ProcessKit
 import SimulatorSource
 
@@ -38,7 +39,8 @@ private struct StubSimulators: SimulatorControl {
 }
 
 @Test func aMissingDockerDaemonDoesNotBreakTheSnapshot() async {
-    let source = LiveSnapshotSource(docker: nil, simulators: StubSimulators(devices: []))
+    let source = LiveSnapshotSource(docker: DockerDiscovery(candidates: { [] }),
+                                    simulators: StubSimulators(devices: []))
     let snapshot = await source.sample()
 
     #expect(snapshot.containers.isEmpty)

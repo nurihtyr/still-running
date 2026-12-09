@@ -12,12 +12,17 @@ public protocol SimulatorBooting: Sendable {
 }
 
 public struct ContainerStarter: ContainerStarting {
-    private let client: DockerClient?
-    public init(client: DockerClient? = DockerClient.discover()) { self.client = client }
+    private let docker: DockerDiscovery
+    public init(docker: DockerDiscovery = DockerDiscovery()) { self.docker = docker }
 
     public func start(id: String) async throws {
-        guard let client else { throw StopError.noDockerDaemon }
-        try await client.start(id: id)
+        guard let client = docker.client() else { throw StopError.noDockerDaemon }
+        do {
+            try await client.start(id: id)
+        } catch {
+            docker.engineDidNotAnswer()
+            throw error
+        }
     }
 }
 

@@ -9,33 +9,37 @@ import SimulatorSource
 /// from reporting processes.
 public struct LiveSnapshotSource: SnapshotSource {
     private let processes: LiveProcessSource
-    private let docker: DockerClient?
+    private let docker: DockerDiscovery
     private let simulators: any SimulatorControl
     private let launchd: any LaunchdJobSource
     private let power: any PowerAssertionSource
 
     public init(processes: LiveProcessSource = LiveProcessSource(),
-                docker: DockerClient? = DockerClient.discover(),
+                docker: DockerDiscovery = DockerDiscovery(),
                 simulators: any SimulatorControl = SimctlSource(),
                 launchd: any LaunchdJobSource = LaunchctlJobs(),
-                power: any PowerAssertionSource = LivePowerAssertions()) {
+                power: any PowerAssertionSource = LivePowerAssertions(),
+                containerTimeout: TimeInterval = Self.listTimeout) {
         self.processes = processes
         self.docker = docker
         self.simulators = simulators
         self.launchd = launchd
         self.power = power
+        self.containerTimeout = containerTimeout
     }
 
     public func sample() async -> Snapshot {
         let samples = processes.processes()
-        let containers = await containerSamples()
-        let devices = await simulatorSamples(processes: samples)
-
+        // Asked at the same time, because neither has any reason to wait for
+        // the other, and either can be the slow one: an engine that is still
+        // coming up, or the first simctl of a sample.
+        async let containers = containerSamples()
+        async let devices = simulatorSamples(processes: samples)
         return Snapshot(
             takenAt: Date(),
             processes: samples,
-            containers: containers,
-            simulators: devices,
+            containers: await containers,
+            simulators: await devices,
             currentUID: getuid(),
             ownPID: ProcessInfo.processInfo.processIdentifier,
             managedPIDs: launchd.managedPIDs(),
@@ -47,10 +51,21 @@ public struct LiveSnapshotSource: SnapshotSource {
         )
     }
 
+    /// Half of what a click gets. A sample runs every few seconds while the
+    /// panel is open, and an engine that takes the connection and never
+    /// answers must not hold the panel up for most of that time.
+    public static let listTimeout: TimeInterval = 5
+    private let containerTimeout: TimeInterval
+
     private func containerSamples() async -> [ContainerSample] {
-        guard let docker, let running = try? await docker.containers() else { return [] }
-        return running.map {
-            ContainerSample(id: $0.id, name: $0.displayName, image: $0.image, startedAt: $0.runningSince)
+        guard let client = docker.client() else { return [] }
+        do {
+            return try await client.containers(timeout: containerTimeout).map {
+                ContainerSample(id: $0.id, name: $0.displayName, image: $0.image, startedAt: $0.runningSince)
+            }
+        } catch {
+            docker.engineDidNotAnswer()
+            return []
         }
     }
 
