@@ -32,6 +32,8 @@ class StillRunning < Formula
     bin_path = Utils.safe_popen_read(
       "swift", "build", "-c", "release", "--disable-sandbox", *compiler_flags, "--show-bin-path"
     ).strip
+    # The build is inside Homebrew's sandbox and that is where it is read too.
+    system "scripts/linked-sdk.sh", "#{bin_path}/StillRunning"
 
     app = buildpath/"Still Running.app"
     (app/"Contents/MacOS").mkpath

@@ -23,6 +23,12 @@ fi
 swift build -c "$CONFIG" --package-path "$ROOT"
 BIN_PATH="$(swift build -c "$CONFIG" --package-path "$ROOT" --show-bin-path)"
 
+# What macOS reads to decide which design the app was built for. Checked
+# before anything is wrapped around the binary, because an app that says it
+# was built with an old SDK looks old in every other respect while doing
+# everything right.
+"$ROOT/scripts/linked-sdk.sh" "$BIN_PATH/StillRunning"
+
 # Deleting the bundle of a running copy pulls its own executable out from under
 # it: macOS pages the binary in lazily, so the next page it needs is gone and
 # the process takes a bus error. That is what "the app vanished from the menu
