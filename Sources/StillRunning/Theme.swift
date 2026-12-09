@@ -11,9 +11,10 @@ enum Theme {
     static let rowSpacing: CGFloat = 10
     static let cardRadius: CGFloat = 11
 
-    /// Rows sit on a card, in the panel and in Settings alike. The fill barely
-    /// registers against a window's own background, so the edge is what makes a
-    /// group read as one thing; the panel gets both too, for one idiom.
+    /// Settings draws its groups on this, on an opaque window where glass
+    /// would have nothing behind it to show. The panel's cards were this too
+    /// until macOS 26 gave them glass — see Glass.swift — and on the systems
+    /// before it they still are.
     static let cardFill = Color.primary.opacity(0.04)
     static let cardEdge = Color.primary.opacity(0.09)
 

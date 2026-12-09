@@ -129,31 +129,33 @@ struct PanelView: View {
     }
 
     private var sections: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            ForEach(grouped, id: \.section) { group in
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(spacing: 6) {
-                        Text(group.section.uppercased())
-                            .font(.eyebrow)
-                            .tracking(0.8)
-                        Text("\(group.findings.count)")
-                            .font(.eyebrow)
-                            .foregroundStyle(.tertiary)
-                    }
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 14)
-                    .padding(.bottom, 6)
+        CardStack {
+            VStack(alignment: .leading, spacing: 14) {
+                ForEach(grouped, id: \.section) { group in
+                    VStack(alignment: .leading, spacing: 0) {
+                        HStack(spacing: 6) {
+                            Text(group.section.uppercased())
+                                .font(.eyebrow)
+                                .tracking(0.8)
+                            Text("\(group.findings.count)")
+                                .font(.eyebrow)
+                                .foregroundStyle(.tertiary)
+                        }
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 14)
+                        .padding(.bottom, 6)
 
-                    VStack(spacing: 0) {
-                        ForEach(group.findings) { finding in
-                            FindingRow(finding: finding, store: store)
-                            if finding.identity != group.findings.last?.identity {
-                                Divider().padding(.leading, 46)
+                        VStack(spacing: 0) {
+                            ForEach(group.findings) { finding in
+                                FindingRow(finding: finding, store: store)
+                                if finding.identity != group.findings.last?.identity {
+                                    Divider().padding(.leading, 46)
+                                }
                             }
                         }
+                        .card()
+                        .padding(.horizontal, 8)
                     }
-                    .background(Theme.cardFill, in: RoundedRectangle(cornerRadius: Theme.cardRadius))
-                    .padding(.horizontal, 8)
                 }
             }
         }
@@ -179,7 +181,7 @@ struct PanelView: View {
             } label: {
                 Text(stopAllLabel).frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
+            .prominentButton()
             .controlSize(.large)
             .tint(confirmingStopAll ? .orange : .accentColor)
             .disabled(!store.inFlight.isEmpty)
@@ -300,38 +302,43 @@ struct PanelView: View {
             // second, so an animation only ever got interrupted — leaving the
             // glyph at a random angle and nudging its neighbours as its bounding
             // box changed. The footer text already says "Checking…".
-            Button {
-                Task { await store.refresh() }
-            } label: {
-                Image(systemName: "arrow.clockwise")
-                    .frame(width: 16, height: 16)
-                    .opacity(store.isRefreshing ? 0.4 : 1)
+            HStack(spacing: 6) {
+                Button {
+                    Task { await store.refresh() }
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .frame(width: 16, height: 16)
+                        .opacity(store.isRefreshing ? 0.4 : 1)
+                }
+                .disabled(store.isRefreshing)
+                .help("Check again")
+                Button {
+                    // This panel has done its job once Settings is up, and it no
+                    // longer gets out of the way by itself: it used to close when
+                    // opening Settings activated the app, and Settings deliberately
+                    // no longer does that. So it is dismissed here, after its
+                    // position has been noted — that is where Settings goes.
+                    let menuBar = WindowBehaviour.menuBarPanel(
+                        among: NSApp.windows, excluding: WindowBehaviour.settingsIdentifier)
+                    let anchor = menuBar?.frame
+                    menuBar?.orderOut(nil)
+                    SettingsPanel.shared.show(store: store, anchor: anchor)
+                } label: {
+                    Image(systemName: "gearshape")
+                        .frame(width: 16, height: 16)
+                }
+                .help("Settings")
+                Button {
+                    NSApplication.shared.terminate(nil)
+                } label: {
+                    Image(systemName: "power")
+                        .frame(width: 16, height: 16)
+                }
+                .help("Quit Still Running")
             }
-            .disabled(store.isRefreshing)
-            .help("Check again")
-            Button {
-                // This panel has done its job once Settings is up, and it no
-                // longer gets out of the way by itself: it used to close when
-                // opening Settings activated the app, and Settings deliberately
-                // no longer does that. So it is dismissed here, after its
-                // position has been noted — that is where Settings goes.
-                let menuBar = WindowBehaviour.menuBarPanel(
-                    among: NSApp.windows, excluding: WindowBehaviour.settingsIdentifier)
-                let anchor = menuBar?.frame
-                menuBar?.orderOut(nil)
-                SettingsPanel.shared.show(store: store, anchor: anchor)
-            } label: {
-                Image(systemName: "gearshape")
-                    .frame(width: 16, height: 16)
-            }
-            .help("Settings")
-            Button {
-                NSApplication.shared.terminate(nil)
-            } label: {
-                Image(systemName: "power")
-                    .frame(width: 16, height: 16)
-            }
-            .help("Quit Still Running")
+            .padding(.horizontal, 4)
+            .padding(.vertical, 1)
+            .footerControls()
         }
         .buttonStyle(.borderless)
         .font(.system(size: 12))

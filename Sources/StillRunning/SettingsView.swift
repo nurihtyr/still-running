@@ -2,8 +2,9 @@ import SwiftUI
 import Detectors
 import StillRunningCore
 
-/// A group of settings under an eyebrow, on the same card the panel lists
-/// findings on. Nothing here is tinted: in this app colour carries what kind of
+/// A group of settings under an eyebrow, on a card of its own. Glass.swift
+/// says why the panel's cards are glass and these are not. Nothing here is
+/// tinted: in this app colour carries what kind of
 /// thing a row is about, and amber only ever means "burning CPU right now", so
 /// Settings stays monochrome and spends orange on warnings alone.
 private struct SettingsGroup<Content: View>: View {
