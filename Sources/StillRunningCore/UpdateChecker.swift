@@ -60,10 +60,10 @@ public struct UpdateChecker: Sendable {
     public typealias Fetch = @Sendable (URL) async throws -> Data
 
     public static let releasesAPI = URL(string:
-        "https://api.github.com/repos/selinihtyr/still-running/releases/latest")!
+        "https://api.github.com/repos/nurihtyr/still-running/releases/latest")!
 
     /// Where the app came from, for anyone who wants to read it or star it.
-    public static let repository = URL(string: "https://github.com/selinihtyr/still-running")!
+    public static let repository = URL(string: "https://github.com/nurihtyr/still-running")!
 
     private let currentVersion: String
     private let fetch: Fetch
@@ -80,12 +80,16 @@ public struct UpdateChecker: Sendable {
     private struct Payload: Decodable {
         let tag_name: String
         let html_url: String
+        let draft: Bool?
+        let prerelease: Bool?
     }
 
     public func check() async -> UpdateStatus {
         guard let running = ReleaseVersion(currentVersion) else { return .unknown }
         guard let data = try? await fetch(Self.releasesAPI),
               let payload = try? JSONDecoder().decode(Payload.self, from: data),
+              payload.draft != true,
+              payload.prerelease != true,
               let latest = ReleaseVersion(payload.tag_name),
               let page = URL(string: payload.html_url)
         else { return .unknown }
@@ -105,7 +109,9 @@ public struct UpdateChecker: Sendable {
         var request = URLRequest(url: url, timeoutInterval: 10)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue("Still Running", forHTTPHeaderField: "User-Agent")
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.finishTasksAndInvalidate() }
+        let (data, response) = try await session.data(for: request)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
         return data
     }

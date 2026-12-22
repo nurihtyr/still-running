@@ -127,6 +127,7 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     forgotten
                     telling
+                    if !store.excludedIdentities.isEmpty { hiddenItems }
                     thisApp
                 }
                 .padding(.horizontal, 20)
@@ -243,6 +244,20 @@ struct SettingsView: View {
                 }
                 .controlSize(.small)
                 .disabled(testing)
+            }
+        }
+    }
+
+    private var hiddenItems: some View {
+        SettingsGroup(symbol: "eye.slash", title: "Hidden items") {
+            ForEach(Array(store.excludedIdentities.enumerated()), id: \.element) { index, identity in
+                if index > 0 { RowDivider() }
+                SettingRow(label: identity, note: "Hidden via “Never list this again”.") {
+                    Button("Show again") {
+                        store.restoreExcluded(identity)
+                    }
+                    .controlSize(.small)
+                }
             }
         }
     }

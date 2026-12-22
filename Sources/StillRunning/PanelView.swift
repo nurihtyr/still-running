@@ -6,6 +6,7 @@ import StillRunningCore
 struct PanelView: View {
     @Bindable var store: Store
     @State private var confirmingStopAll = false
+    @State private var stopAllResetTask: Task<Void, Never>?
 
     private var grouped: [(section: String, findings: [Finding])] {
         Dictionary(grouping: store.findings) { Theme.section(for: $0.kind) }
@@ -39,7 +40,12 @@ struct PanelView: View {
         }
         .frame(width: Theme.panelWidth)
         .onAppear { store.setPanelOpen(true) }
-        .onDisappear { store.setPanelOpen(false) }
+        .onDisappear {
+            stopAllResetTask?.cancel()
+            stopAllResetTask = nil
+            confirmingStopAll = false
+            store.setPanelOpen(false)
+        }
         .animation(.smooth(duration: 0.25), value: store.findings.map(\.identity))
     }
 
@@ -169,12 +175,16 @@ struct PanelView: View {
         VStack(spacing: 6) {
             Button {
                 if confirmingStopAll {
+                    stopAllResetTask?.cancel()
+                    stopAllResetTask = nil
                     confirmingStopAll = false
                     Task { await store.stopAll() }
                 } else {
+                    stopAllResetTask?.cancel()
                     confirmingStopAll = true
-                    Task {
+                    stopAllResetTask = Task {
                         try? await Task.sleep(for: .seconds(5))
+                        guard !Task.isCancelled else { return }
                         confirmingStopAll = false
                     }
                 }

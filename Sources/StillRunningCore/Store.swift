@@ -52,6 +52,8 @@ public final class Store {
     public private(set) var lastSampledAt: Date?
     /// True while a sample is being taken, so the panel can show it happening.
     public private(set) var isRefreshing = false
+    /// Identities the user chose "Never list this again" on, sorted for Settings.
+    public private(set) var excludedIdentities: [String] = []
 
     public var settings: Settings {
         didSet { settingsStore.settings = settings }
@@ -123,7 +125,9 @@ public final class Store {
         self.restarter = restarter
         self.settingsStore = settingsStore
         self.defaults = defaults
-        self.exclusions = Exclusions(defaults: defaults)
+        let loadedExclusions = Exclusions(defaults: defaults)
+        self.exclusions = loadedExclusions
+        self.excludedIdentities = loadedExclusions.identities.sorted()
         self.notifier = notifier
         self.updateChecker = updateChecker
         self.cancellationWindow = cancellationWindow
@@ -168,6 +172,7 @@ public final class Store {
     /// on demand from Settings. Nothing is sent but the request itself, and it
     /// only happens while the setting is on.
     public func checkForUpdate(force: Bool = false) async {
+        guard !isCheckingForUpdate else { return }
         let key = "lastUpdateCheck"
         guard settings.checksForUpdates || force else {
             update = .unknown
@@ -430,7 +435,16 @@ public final class Store {
 
     public func keep(_ finding: Finding) {
         exclusions.add(finding.identity)
+        excludedIdentities = exclusions.identities.sorted()
         findings.removeAll { $0.identity == finding.identity }
+    }
+
+    /// Removes a previously hidden item from the exclusions list and refreshes
+    /// so it reappears immediately if still running.
+    public func restoreExcluded(_ identity: String) {
+        exclusions.remove(identity)
+        excludedIdentities = exclusions.identities.sorted()
+        Task { await refresh() }
     }
 
     public func setPanelOpen(_ open: Bool) {

@@ -76,6 +76,13 @@ private func checker(current: String, returning data: Data) -> UpdateChecker {
     #expect(status == .unknown)
 }
 
+@Test func ignoresDraftAndPrereleaseTags() async {
+    let draft = Data(#"{"tag_name":"v9.9.9","html_url":"https://example.com/r","draft":true,"prerelease":false}"#.utf8)
+    let pre = Data(#"{"tag_name":"v9.9.9","html_url":"https://example.com/r","draft":false,"prerelease":true}"#.utf8)
+    #expect(await checker(current: "0.3.0", returning: draft).check() == .unknown)
+    #expect(await checker(current: "0.3.0", returning: pre).check() == .unknown)
+}
+
 // MARK: - Not asking GitHub more often than it is worth
 
 @Test func waitsADayBetweenChecks() {

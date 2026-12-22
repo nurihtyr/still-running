@@ -169,8 +169,8 @@ that ends up running on your machine.
 ### With Homebrew
 
 ```bash
-brew tap selinihtyr/still-running https://github.com/selinihtyr/still-running
-brew trust --tap selinihtyr/still-running
+brew tap nurihtyr/still-running https://github.com/nurihtyr/still-running
+brew trust --tap nurihtyr/still-running
 brew install still-running
 still-running
 ```
@@ -201,7 +201,7 @@ Homebrew has a newer one, and it quits the running copy before it does.
 ### From the repository
 
 ```bash
-git clone https://github.com/selinihtyr/still-running
+git clone https://github.com/nurihtyr/still-running
 cd still-running && ./scripts/install.sh
 ```
 

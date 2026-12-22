@@ -44,6 +44,12 @@ struct FindingRow: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
+            if finding.cpuPercent >= 1 && finding.memoryBytes > 0 {
+                Text("\(Int(finding.cpuPercent))% CPU · up to \(Formatting.memory(finding.memoryBytes)) held")
+                    .font(.figure)
+                    .foregroundStyle(.secondary)
+            }
+
             if let command = finding.command, !command.isEmpty {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("STARTED BY")

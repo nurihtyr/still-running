@@ -280,6 +280,23 @@ private func manyContainerSnapshots() -> [Snapshot] {
 }
 
 @MainActor
+@Test func restoreExcludedBringsAFindingBack() async {
+    let store = makeStore("store-restore-excluded")
+    await store.refresh(); await store.refresh()
+    let identity = store.findings[0].identity
+
+    store.keep(store.findings[0])
+    #expect(store.excludedIdentities == [identity])
+    await store.refresh()
+    #expect(store.findings.isEmpty)
+
+    store.restoreExcluded(identity)
+    try? await Task.sleep(for: .milliseconds(150))
+    #expect(store.excludedIdentities.isEmpty)
+    #expect(store.findings.contains { $0.identity == identity })
+}
+
+@MainActor
 @Test func keepSurvivesANewStoreOnTheSameDefaults() async {
     let defaults = cleanDefaults("store-7")
     let first = Store(source: ScriptedSource(snapshots: automationSnapshots()),
